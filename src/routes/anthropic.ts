@@ -344,6 +344,10 @@ async function sendToAnthropic(c: Context, request: AnthropicRequest, opts: Send
       c.req.header("User-Agent") || null,
     );
 
+    for (const [name, value] of Object.entries(result.responseHeaders ?? {})) {
+      c.header(name, value);
+    }
+
     if (result.isStreaming) {
       return respondStreaming(c, result.response, piiMaskingContext, secretsResult.maskingContext);
     }

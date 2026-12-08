@@ -734,3 +734,50 @@ describe("Zod schema preserves cache_control and unknown fields", () => {
     expect((result as any).custom_field).toBe("preserved");
   });
 });
+
+describe("POST /anthropic/v1/messages response headers", () => {
+  test.each([
+    [
+      "json",
+      () => Response.json({ content: [], model: "claude-test" }, { headers: RATE_LIMIT_HEADERS }),
+      false,
+    ],
+    [
+      "streaming",
+      () =>
+        new Response("event: message_stop\ndata: {}\n\n", {
+          headers: { ...RATE_LIMIT_HEADERS, "Content-Type": "text/event-stream" },
+        }),
+      true,
+    ],
+  ] as const)("forwards upstream rate-limit headers (%s)", async (_name, upstream, stream) => {
+    config.mode = "mask";
+    config.providers.anthropic.api_key = "configured-key";
+    globalThis.fetch = (async (_t: string | URL | Request, _i?: RequestInit) =>
+      upstream()) as typeof fetch;
+
+    const response = await app.request("/anthropic/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-test",
+        max_tokens: 128,
+        stream,
+        messages: [{ role: "user", content: "Reply ok" }],
+      }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("anthropic-ratelimit-unified-5h-utilization")).toBe("0.42");
+    expect(response.headers.get("anthropic-ratelimit-unified-7d-reset")).toBe("1780000000");
+    expect(response.headers.get("request-id")).toBe("req_123");
+    expect(response.headers.get("x-unrelated")).toBeNull();
+  });
+});
+
+const RATE_LIMIT_HEADERS = {
+  "anthropic-ratelimit-unified-5h-utilization": "0.42",
+  "anthropic-ratelimit-unified-7d-reset": "1780000000",
+  "request-id": "req_123",
+  "x-unrelated": "dropped",
+};

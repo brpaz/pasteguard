@@ -4,7 +4,7 @@
 
 import { type AnthropicProviderConfig, getConfig } from "../../config";
 import { ProviderError } from "../errors";
-import { buildUpstreamHeaders } from "../forwarded-headers";
+import { buildUpstreamHeaders, pickPassthroughResponseHeaders } from "../forwarded-headers";
 import type { AnthropicRequest, AnthropicResponse } from "./types";
 
 export const ANTHROPIC_VERSION = "2023-06-01";
@@ -18,11 +18,13 @@ export type AnthropicResult =
       isStreaming: true;
       response: ReadableStream<Uint8Array>;
       model: string;
+      responseHeaders?: Record<string, string>;
     }
   | {
       isStreaming: false;
       response: AnthropicResponse;
       model: string;
+      responseHeaders?: Record<string, string>;
     };
 
 /**
@@ -53,14 +55,21 @@ export async function callAnthropic(
     throw new ProviderError(response.status, response.statusText, await response.text());
   }
 
+  const responseHeaders = pickPassthroughResponseHeaders(response.headers);
+
   if (isStreaming) {
     if (!response.body) {
       throw new Error("No response body for streaming request");
     }
-    return { response: response.body, isStreaming: true, model: request.model };
+    return { response: response.body, isStreaming: true, model: request.model, responseHeaders };
   }
 
-  return { response: await response.json(), isStreaming: false, model: request.model };
+  return {
+    response: await response.json(),
+    isStreaming: false,
+    model: request.model,
+    responseHeaders,
+  };
 }
 
 /**

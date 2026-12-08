@@ -55,3 +55,21 @@ export function buildUpstreamHeaders(
   }
   return headers;
 }
+
+const PASSTHROUGH_RESPONSE_PREFIXES = ["anthropic-ratelimit-"];
+const PASSTHROUGH_RESPONSE_HEADERS = new Set(["retry-after", "request-id"]);
+
+// Clients such as Claude Code derive plan usage from upstream rate-limit headers.
+export function pickPassthroughResponseHeaders(upstream: Headers): Record<string, string> {
+  const picked: Record<string, string> = {};
+  upstream.forEach((value, name) => {
+    const lower = name.toLowerCase();
+    if (
+      PASSTHROUGH_RESPONSE_HEADERS.has(lower) ||
+      PASSTHROUGH_RESPONSE_PREFIXES.some((prefix) => lower.startsWith(prefix))
+    ) {
+      picked[lower] = value;
+    }
+  });
+  return picked;
+}
