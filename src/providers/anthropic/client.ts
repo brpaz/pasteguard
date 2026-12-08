@@ -51,11 +51,16 @@ export async function callAnthropic(
     signal: timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined,
   });
 
-  if (!response.ok) {
-    throw new ProviderError(response.status, response.statusText, await response.text());
-  }
-
   const responseHeaders = pickPassthroughResponseHeaders(response.headers);
+
+  if (!response.ok) {
+    throw new ProviderError(
+      response.status,
+      response.statusText,
+      await response.text(),
+      responseHeaders,
+    );
+  }
 
   if (isStreaming) {
     if (!response.body) {

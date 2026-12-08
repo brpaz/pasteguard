@@ -10,6 +10,7 @@ export class ProviderError extends Error {
     public readonly status: number,
     public readonly statusText: string,
     public readonly body: string,
+    public readonly headers: Record<string, string> = {},
   ) {
     super(`Provider error: ${status} ${statusText}`);
     this.name = "ProviderError";

@@ -781,3 +781,30 @@ const RATE_LIMIT_HEADERS = {
   "request-id": "req_123",
   "x-unrelated": "dropped",
 };
+
+describe("POST /anthropic/v1/messages upstream errors", () => {
+  test("forwards rate-limit headers on error responses", async () => {
+    config.mode = "mask";
+    config.providers.anthropic.api_key = "configured-key";
+    globalThis.fetch = (async (_t: string | URL | Request, _i?: RequestInit) =>
+      Response.json(
+        { type: "error", error: { type: "rate_limit_error", message: "slow down" } },
+        { status: 429, headers: { ...RATE_LIMIT_HEADERS, "retry-after": "30" } },
+      )) as typeof fetch;
+
+    const response = await app.request("/anthropic/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-test",
+        max_tokens: 128,
+        messages: [{ role: "user", content: "Reply ok" }],
+      }),
+    });
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("anthropic-ratelimit-unified-5h-utilization")).toBe("0.42");
+    expect(response.headers.get("retry-after")).toBe("30");
+    expect(response.headers.get("x-unrelated")).toBeNull();
+  });
+});

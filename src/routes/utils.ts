@@ -231,9 +231,14 @@ export function handleProviderError(
       ctx.userAgent,
     );
 
+    const headers = new Headers(c.res.headers);
+    for (const [name, value] of Object.entries(error.headers)) {
+      headers.set(name, value);
+    }
+
     return new Response(error.body, {
       status: error.status,
-      headers: c.res.headers,
+      headers,
     });
   }
 
